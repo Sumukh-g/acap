@@ -1,0 +1,47 @@
+graph TB
+    subgraph "Data Sources"
+        DS1[Market Data]
+        DS2[Trade Data]
+        DS3[Reference Data]
+    end
+
+    subgraph "Ingestion Layer"
+        KAFKA[Kafka]
+        KDB[KDB+]
+    end
+
+    subgraph "Processing Layer"
+        AGENTS[Agents]
+        SERVICES[Services]
+    end
+
+    subgraph "Storage Layer"
+        ICEBERG[Apache Iceberg]
+        WAREHOUSE[Data Warehouse]
+    end
+
+    subgraph "Analytics Layer"
+        ANALYTICS[Analytics Engine]
+        ML[ML Models]
+    end
+
+    DS1 --> KAFKA
+    DS2 --> KDB
+    DS3 --> KAFKA
+
+    KAFKA --> AGENTS
+    KDB --> SERVICES
+    AGENTS --> ICEBERG
+    SERVICES --> WAREHOUSE
+
+    ICEBERG --> ANALYTICS
+    WAREHOUSE --> ML
+
+    ANALYTICS --> ML
+    ML --> AGENTS
+
+    style KAFKA fill:#ff9999
+    style KDB fill:#99ccff
+    style ICEBERG fill:#99ff99
+    style AGENTS fill:#ffcc99
+    style SERVICES fill:#cc99ff 
