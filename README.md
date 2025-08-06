@@ -73,6 +73,62 @@ ACAP is a high-performance financial data processing platform that leverages KDB
    poetry run pytest
    ```
 
+## Usage
+
+### KDB+ Ticker Plant
+
+The KDB+ ticker plant listens on port 5000 for CSV data and publishes to Kafka.
+
+**Data Format:**
+```
+SYM,epoch,price
+```
+
+**Example:**
+```
+AAPL,1640995200,150.25
+MSFT,1640995201,300.75
+BTC,1640995202,45000.00
+```
+
+**Connect and Send Data:**
+```bash
+# Connect to KDB+ ticker plant
+telnet localhost 5000
+
+# Send CSV data
+AAPL,1640995200,150.25
+MSFT,1640995201,300.75
+BTC,1640995202,45000.00
+```
+
+**Verify Kafka Topics:**
+```bash
+# Check if data is published to Kafka
+docker exec -it acap-kafka-1 kafka-console-consumer.sh \
+  --bootstrap-server localhost:9092 \
+  --topic ticks.raw \
+  --from-beginning
+```
+
+### Service Endpoints
+
+- **KDB+ Ticker Plant**: `localhost:5000`
+- **Kafka**: `localhost:9092`
+- **Prometheus**: `http://localhost:9090`
+- **Grafana**: `http://localhost:3000` (admin/acap)
+
+### Kafka Topics
+
+The system automatically creates these topics:
+- `ticks.raw` - Raw market data ticks
+- `signals.short` - Short-term trading signals
+- `signals.long` - Long-term trading signals
+- `orders.out` - Outgoing orders
+- `fills.executed` - Executed fills
+- `risk.metrics` - Risk management metrics
+- `lh_snapshot.btc` - BTC snapshot (compacted)
+
 ## Project Structure
 
 ```
@@ -84,7 +140,11 @@ acap/
 ├── docker-compose.yaml   # Infrastructure setup
 ├── infra/                # Infrastructure configurations
 │   ├── kdb/             # KDB+ configurations
+│   │   ├── tick.q       # Ticker plant
+│   │   ├── kfk.q        # Kafka wrapper
+│   │   └── health.q     # Health check
 │   ├── kafka/           # Kafka configurations
+│   │   └── create_topics.sh
 │   └── iceberg/         # Apache Iceberg configurations
 ├── agents/               # Intelligent processing agents
 ├── services/             # Microservices and APIs
