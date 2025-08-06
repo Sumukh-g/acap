@@ -1,49 +1,43 @@
 version: '3.8'
 
 services:
-  # KDB+ service
   kdb:
-    image: kxdev/kdb:latest
-    ports:
-      - "5000:5000"
-    volumes:
-      - ./infra/kdb:/opt/kdb
-    environment:
-      - QHOME=/opt/kdb
-    command: ["q", "-p", "5000"]
-
-  # Kafka service
-  kafka:
-    image: confluentinc/cp-kafka:latest
-    ports:
-      - "9092:9092"
-    environment:
-      KAFKA_BROKER_ID: 1
-      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
-      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-    depends_on:
-      - zookeeper
+    image: nixery.dev/shell/q
+    command: /bin/sh -c "q /data/tick.q -p 5000"
+    volumes: [ "./infra/kdb:/data" ]
+    networks: [ acap-net ]
+    healthcheck: { test: ["CMD", "q", "-t", "health.q"], interval: 10s, retries: 5 }
 
   zookeeper:
-    image: confluentinc/cp-zookeeper:latest
+    image: confluentinc/cp-zookeeper:7.6.0
     environment:
       ZOOKEEPER_CLIENT_PORT: 2181
-      ZOOKEEPER_TICK_TIME: 2000
+    networks: [ acap-net ]
 
-  # Apache Iceberg (using Spark with Iceberg)
-  iceberg:
-    image: tabulario/iceberg-rest:latest
-    ports:
-      - "8181:8181"
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    depends_on: [ zookeeper ]
     environment:
-      - AWS_ACCESS_KEY_ID=your-access-key
-      - AWS_SECRET_ACCESS_KEY=your-secret-key
-      - CATALOG_WAREHOUSE=s3://your-warehouse-bucket
-      - CATALOG_IO__S3__ENDPOINT=http://localhost:9000
-    volumes:
-      - ./infra/iceberg:/opt/iceberg
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+    networks: [ acap-net ]
+    ports: [ "9092:9092" ]
+    healthcheck: { test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "kafka:9092"], interval: 10s, retries: 10 }
+
+  prometheus:
+    image: prom/prometheus
+    volumes: [ "./infra/prometheus.yml:/etc/prometheus/prometheus.yml" ]
+    networks: [ acap-net ]
+    ports: [ "9090:9090" ]
+
+  grafana:
+    image: grafana/grafana
+    environment: { GF_SECURITY_ADMIN_PASSWORD: "acap" }
+    volumes: [ "./infra/grafana/provisioning:/etc/grafana/provisioning" ]
+    depends_on: [ prometheus ]
+    networks: [ acap-net ]
+    ports: [ "3000:3000" ]
 
 networks:
-  default:
-    name: acap-network 
+  acap-net: {} 
