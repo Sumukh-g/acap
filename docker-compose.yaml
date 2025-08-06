@@ -17,10 +17,18 @@ services:
   kafka:
     image: confluentinc/cp-kafka:7.6.0
     depends_on: [ zookeeper ]
+    command: >
+      bash -c "
+        /etc/confluent/docker/run &
+        sleep 30 &&
+        /opt/kafka/create_topics.sh
+      "
     environment:
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+    volumes:
+      - "./infra/kafka/create_topics.sh:/opt/kafka/create_topics.sh"
     networks: [ acap-net ]
     ports: [ "9092:9092" ]
     healthcheck: { test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "kafka:9092"], interval: 10s, retries: 10 }
